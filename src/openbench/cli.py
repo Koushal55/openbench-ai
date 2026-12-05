@@ -44,7 +44,7 @@ from openbench.execution import ExecutionConfig, RetryPolicy
 from openbench.experiments import ExperimentManager
 from openbench.history import ResultHistoryStore
 from openbench.judge import CRITERIA_PRESETS
-from openbench.performance import PricingConfig
+from openbench.performance import PricingConfig, estimate_local_tokens
 from openbench.reporting import ReportGenerator, escape_markdown_cell
 from openbench.security import sanitize_error_message
 
@@ -1760,13 +1760,24 @@ def _handle_run(args: argparse.Namespace) -> int:
     if getattr(args, "dry_run", False):
         dataset = DatasetLoader.load(dataset_path)
         item_count = len(dataset)
+        total_requests = item_count * repeat_count
         print("Dry run summary:")
         print(f"Provider: {provider_name}")
         print(f"Model: {model_name}")
         print(f"Dataset: {dataset_path}")
         print(f"Items: {item_count}")
         print(f"Repetitions: {repeat_count}")
-        print(f"Total requests: {item_count * repeat_count}")
+        print(f"Total requests: {total_requests}")
+        if exec_cfg.pricing is not None:
+            prompt_tokens = (
+                sum(estimate_local_tokens(record.prompt) for record in dataset) * repeat_count
+            )
+            completion_tokens = total_requests * gen_cfg.max_tokens
+            cost = exec_cfg.pricing.estimate_cost(prompt_tokens, completion_tokens)
+            print(
+                f"Estimated cost ceiling: {cost['estimated_total_cost']} {cost['currency']} "
+                "(prompt tokens estimated locally; completions counted at max_tokens)"
+            )
         print("No model requests were made. Cached answers are not looked up, so the real number can be lower.")
         return 0
 

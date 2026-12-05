@@ -24,6 +24,11 @@ def compute_percentile(sorted_values: list[float], percentile: float) -> float:
     return float(sorted_values[lower] * (1.0 - weight) + sorted_values[upper] * weight)
 
 
+def estimate_local_tokens(text: str) -> int:
+    """Estimate token count locally from whitespace-separated words."""
+    return max(1, int(round(len(text.split()) * 1.3)))
+
+
 @dataclass(frozen=True)
 class PricingConfig:
     """Optional user-supplied pricing configuration for estimated token cost calculation.
